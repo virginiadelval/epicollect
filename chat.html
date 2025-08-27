@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Pulso Electoral 2025</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <style>
+    body { padding: 20px; }
+    #map { height: 400px; margin-top: 20px; }
+    table { margin-top: 20px; }
+  </style>
+</head>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Archivos JS separados -->
+  <script src="config.js"></script>
+  <script src="map.js"></script>
+  <script src="charts.js"></script>
+  <script src="datacollect.js"></script>
+<body>
+  <div class="container">
+    <h1 class="text-center mb-4">Resultados Pulso Electoral 2025</h1>
+
+    <h2>Mapa de Ubicaciones</h2>
+    <div id="map"></div>
+
+    <h2>Tabla de Respuestas</h2>
+    <table class="table table-striped">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Candidato</th>
+          <th>Edad</th>
+          <th>Sexo</th>
+        </tr>
+      </thead>
+      <tbody id="tablaDatos"></tbody>
+    </table>
+
+    <h2>Gráfico de Candidatos</h2>
+    <div id="chart-container">
+      <canvas id="candidatoChart"></canvas>
+    </div>
+  </div>
+
+
+
+  <script>
+    // Inicializa mapa y empieza a obtener datos
+    inicializarMapa();
+    // obtenerTokenYDatos();
+    // setInterval(obtenerTokenYDatos, 60000); // actualización cada 60 segundos
+  </script>
+</body>
+</html>

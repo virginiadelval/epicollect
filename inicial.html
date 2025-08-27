@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Tabla, Mapa y Gráfico Epicollect5</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    body { font-family: Arial, sans-serif; }
+    #map { height: 400px; margin-top: 20px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+    table, th, td { border: 1px solid #ccc; }
+    th, td { padding: 8px; text-align: left; font-size: 14px; }
+    th { background: #f0f0f0; }
+    #chart-container { width: 80%; margin: 30px auto; }
+  </style>
+</head>
+<body>
+
+<h2>Datos de la Encuesta</h2>
+<div id="tabla-container"></div>
+<h2>Mapa de Ubicaciones</h2>
+<div id="map"></div>
+<h2>Gráfico de Candidatos</h2>
+<div id="chart-container">
+  <canvas id="candidatoChart"></canvas>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  var params = {
+    grant_type: 'client_credentials',
+    client_id: 6685,
+    client_secret: 'g0YhmUWM0VssOqDDOi2x4mlHFkiWVX0PnKCbU0xb'
+  };
+
+  var tokenUrl = "https://five.epicollect.net/api/oauth/token";
+  var projectSlug = "salta-electoral-pulso-2025";
+  var formRef = "33ee4b1016d0405cafc883e72eeac518_68ae498d92178";
+
+  // Paso 1: obtener token
+  $.ajax({
+    url: tokenUrl,
+    type: 'POST',
+    contentType: 'application/json',
+    data: JSON.stringify(params),
+    success: function(response) {
+      var token = response.access_token;
+      _getEntries(token);
+    },
+    error: function(xhr) {
+      console.error("Error al obtener token:", xhr.responseText);
+    }
+  });
+
+  // Paso 2: obtener datos
+  function _getEntries(token) {
+    var url = 'https://five.epicollect.net/api/export/entries/' + projectSlug + '?form_ref=' + formRef;
+
+    $.ajax({
+      url: url,
+      type: 'GET',
+      headers: {
+        Authorization: 'Bearer ' + token
+      },
+      success: function(response) {
+        var entries = response.data.entries;
+        crearTabla(entries);
+        crearMapa(entries);
+        generarGrafico(entries);
+      },
+      error: function(xhr) {
+        console.error("Error al traer datos:", xhr.responseText);
+      }
+    });
+  }
+
+  // Crear tabla HTML
+  function crearTabla(entries) {
+    var html = '<table><thead><tr>';
+    html += '<th>Fecha</th><th>Usuario</th><th>Edad</th><th>Sexo</th><th>Barrio</th><th>Zona</th><th>Candidato</th></tr></thead><tbody>';
+
+    entries.forEach(function(entry) {
+      html += '<tr>';
+      html += '<td>' + (entry.created_at || '-') + '</td>';
+      html += '<td>' + (entry.created_by || '-') + '</td>';
+      html += '<td>' + (entry["2_Por_favor_indique_"] ? entry["2_Por_favor_indique_"].join(", ") : '-') + '</td>';
+      html += '<td>' + (entry["3_Por_favor_indique_"] || '-') + '</td>';
+      html += '<td>' + (entry["4_Seleccione_un_barr"] || '-') + '</td>';
+      html += '<td>' + (entry["5_Por_favor_indique_"] || '-') + '</td>';
+      html += '<td>' + (entry["8_Por_cul_candidato_"] || '-') + '</td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    document.getElementById('tabla-container').innerHTML = html;
+  }
+
+  // Crear mapa con Leaflet
+  function crearMapa(entries) {
+    var map = L.map('map').setView([-24.8, -65.4], 12);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    entries.forEach(function(entry) {
+      if (entry["1_Geolocalizacin"] && entry["1_Geolocalizacin"].latitude && entry["1_Geolocalizacin"].longitude) {
+        var lat = entry["1_Geolocalizacin"].latitude;
+        var lng = entry["1_Geolocalizacin"].longitude;
+
+        var popupContent = '<strong>Encuesta:</strong><br>'
+          + 'Usuario: ' + (entry.created_by || '-') + '<br>'
+          + 'Edad: ' + (entry["2_Por_favor_indique_"] ? entry["2_Por_favor_indique_"].join(", ") : '-') + '<br>'
+          + 'Sexo: ' + (entry["3_Por_favor_indique_"] || '-') + '<br>'
+          + 'Candidato: ' + (entry["8_Por_cul_candidato_"] || '-');
+
+        L.marker([lat, lng]).addTo(map).bindPopup(popupContent);
+      }
+    });
+  }
+
+  // Generar gráfico de barras (Chart.js)
+  function generarGrafico(entries) {
+    var conteo = {};
+
+    entries.forEach(function(entry) {
+      var candidato = entry["8_Por_cul_candidato_"] ? entry["8_Por_cul_candidato_"].trim() : "No definido";
+      if (!conteo[candidato]) {
+        conteo[candidato] = 0;
+      }
+      conteo[candidato]++;
+    });
+
+    var labels = Object.keys(conteo);
+    var valores = Object.values(conteo);
+
+    var ctx = document.getElementById('candidatoChart').getContext('2d');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Cantidad de Votos por Candidato',
+          data: valores,
+          backgroundColor: 'rgba(54, 162, 235, 0.6)',
+          borderColor: 'rgba(54, 162, 235, 1)',
+          borderWidth: 1
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: {
+            beginAtZero: true
+          }
+        }
+      }
+    });
+  }
+</script>
+</body>
+</html>
